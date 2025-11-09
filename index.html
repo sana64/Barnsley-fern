@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Фрактальный папоротник | Bootstrap Style</title>
+    <!-- Подключаем Bootstrap 5 для стилизации -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 2rem;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .card {
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: none;
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        #fernCanvas {
+            width: 100%;
+            height: 500px;
+            background-color: #ffffff;
+            display: block;
+        }
+        .card-header {
+            background: linear-gradient(90deg, #2c7744 0%, #5a9b6e 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="card-header text-center py-3">
+                <h1 class="h3 mb-0">Фрактальный папоротник Барнсли</h1>
+                <p class="mb-0 opacity-75">Сгенерировано с помощью итеративных функций</p>
+            </div>
+            <div class="card-body p-0">
+                <canvas id="fernCanvas"></canvas>
+            </div>
+            <div class="card-footer text-muted text-center py-3">
+                <small>Каждая точка — это результат применения одной из четырёх вероятностных аффинных трансформаций.</small>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const canvas = document.getElementById('fernCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Устанавливаем размеры canvas равными его отображаемым размерам
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            
+            // Параметры для рисования папоротника
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            // Начальная точка (внизу по центру)
+            let x = 0;
+            let y = 0;
+            
+            // Коэффициенты для аффинных преобразований (Папоротник Барнсли)
+            const transformations = [
+                { a: 0, b: 0, c: 0, d: 0.16, e: 0, f: 0, p: 0.01 },
+                { a: 0.85, b: 0.04, c: -0.04, d: 0.85, e: 0, f: 1.6, p: 0.85 },
+                { a: 0.2, b: -0.26, c: 0.23, d: 0.22, e: 0, f: 1.6, p: 0.07 },
+                { a: -0.15, b: 0.28, c: 0.26, d: 0.24, e: 0, f: 0.44, p: 0.07 }
+            ];
+            
+            // Функция для получения случайного преобразования на основе вероятностей
+            function getRandomTransformation() {
+                const r = Math.random();
+                let cumulativeProbability = 0;
+                
+                for (const t of transformations) {
+                    cumulativeProbability += t.p;
+                    if (r <= cumulativeProbability) {
+                        return t;
+                    }
+                }
+                return transformations[1]; // fallback
+            }
+            
+            // Функция применения аффинного преобразования
+            function applyTransformation(x, y, t) {
+                const newX = t.a * x + t.b * y + t.e;
+                const newY = t.c * x + t.d * y + t.f;
+                return { x: newX, y: newY };
+            }
+            
+            // Масштабирование координат для отображения на canvas
+            function scalePoint(x, y) {
+                // Папоротник генерируется в координатах примерно от -2.5 до 2.5 по x и от 0 до 10 по y
+                const scaledX = (x + 2.5) * (width / 5);
+                const scaledY = height - (y * (height / 11)); // Переворачиваем Y, так как в canvas ось Y направлена вниз
+                return { scaledX, scaledY };
+            }
+            
+            // Очистка canvas и установка фона
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            
+            // Рисуем папоротник
+            function drawFern() {
+                // Начальная точка
+                let currentPoint = { x: 0, y: 0 };
+                
+                // Количество итераций
+                const iterations = 50000;
+                
+                for (let i = 0; i < iterations; i++) {
+                    // Получаем случайное преобразование
+                    const t = getRandomTransformation();
+                    
+                    // Применяем преобразование
+                    currentPoint = applyTransformation(currentPoint.x, currentPoint.y, t);
+                    
+                    // Масштабируем точку для отображения
+                    const { scaledX, scaledY } = scalePoint(currentPoint.x, currentPoint.y);
+                    
+                    // Рисуем точку
+                    if (i > 10) { // Пропускаем первые несколько точек для стабилизации
+                        // Цвет зависит от высоты точки (y-координаты)
+                        const greenIntensity = Math.max(0, Math.min(255, Math.floor(100 + (currentPoint.y * 20))));
+                        ctx.fillStyle = `rgb(0, ${greenIntensity}, 0)`;
+                        
+                        // Размер точки зависит от её положения (ближе к вершине - мельче)
+                        const pointSize = Math.max(0.5, 2 - (currentPoint.y / 6));
+                        ctx.fillRect(scaledX, scaledY, pointSize, pointSize);
+                    }
+                }
+            }
+            
+            // Запускаем отрисовку
+            drawFern();
+            
+            // Обработчик изменения размера окна
+            window.addEventListener('resize', function() {
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+                drawFern();
+            });
+        });
+    </script>
+</body>
+</html>
